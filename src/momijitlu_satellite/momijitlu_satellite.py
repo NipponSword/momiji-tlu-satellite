@@ -24,18 +24,18 @@ class TriggerInMode(StrEnum):
     EDGE = "edge"
     LEVEL = "level"
 
-class Polarity(StrEnum):
-    """Polarity definition"""
-
-    RISING = "rising"
-    FALLING = "falling"
-
 class BusyInMode(StrEnum):
     """Busy input mode definition"""
 
     HANDSHAKE = "handshake"
     VETO = "veto"
     OFF = "off"
+
+class Polarity(StrEnum):
+    """Polarity definition"""
+
+    RISING = "rising"
+    FALLING = "falling"
 
 def bits_where(values: list, target) -> int:
     """bit k = 1 where values[k] == target (values from Constellation are plain str)"""
