@@ -13,7 +13,7 @@ MAX_VALUE = 0xFFF # 4096
 
 # TODO: check if which Vref is used for MCP4728
 
-class Vref(IntNum):
+class Vref(IntEnum):
     VDD = 0
     INTERNAL = 1
 

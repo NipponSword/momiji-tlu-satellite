@@ -117,7 +117,7 @@ class TriggerBoard:
         self.write_reg(MomijiReg.CTRL, Ctrl.APPLY)
         self.log.info("APPLY")
 
-    def set_dac(self, addr: int, ch: int, value: int) -> NOne:
+    def set_dac(self, addr: int, ch: int, value: int) -> None:
         with self._rbcp_lock:
             Mcp4728(self.i2c, addr).set(ch, value)
 
