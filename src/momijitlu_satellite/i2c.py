@@ -62,7 +62,7 @@ class I2cBus:
             bool: True if the slave ACKed
         """
         for k in range (7, -1, -1):
-            sda = I2cIo.None if byte >> k & 1 else I2cIo.SDA
+            sda = I2cIo.NONE if byte >> k & 1 else I2cIo.SDA
             # --- scl: low -> high -> low, sda: pulled
             self._pull(I2cIo.SCL | sda)
             self._pull(sda)

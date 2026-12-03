@@ -13,10 +13,13 @@ import time
 from . import rbcp
 from .registers import EVT_BYTES, N_CH_BUSY, N_CH_IN, Ctrl, MomijiReg, Stat
 from .i2c import I2cBus
-from .mcp4728 import Mcp4728
+from .mcp4728 import Mcp4728, v2dac, dac2v
+from .dac_map import DacTarget, DacCh, DAC_MAP
 
 DEFAULT_IP = rbcp.DEFAULT_IP
 DEFAULT_PORT = rbcp.DEFAULT_PORT
+V_OFFSET = 2.55  # [V] DAC output voltage when DAC value = 0
+PMT_GAIN_MAX = 1.0
 
 class TriggerBoard:
     """Momiji TLU hardware: RBCP registers (UDP) and event data (TCP)
@@ -86,14 +89,19 @@ class TriggerBoard:
         
         return self.fw_version
 
+    def set_offsetdac(self) -> None:
+        """set the DAC that generates the offset voltage for the input comparators"""
+        self._set_dac(
+            DAC_MAP[DacTarget.OFFSET, 1],
+            thre2dac(0.0, v_offset=V_OFFSET, magnitude=1.0)
+            )
+
     def configure(self, conf: dict) -> None:
         """write all settings to the shadow registers, check them, then APPLY
 
         Args:
             conf (dict): configuration made by the satellite
         """
-        # TODO: add set dac from configuraion value
-
 
         self.write_reg_and_check(MomijiReg.DUT_MASK, conf["dut_mask"])
         self.write_reg_and_check(MomijiReg.BLOCK_MASK, conf["block_mask"])
@@ -108,18 +116,28 @@ class TriggerBoard:
 
         for i in range(N_CH_IN):
             self.write_reg_and_check(MomijiReg.TRG_I_WIDTH, conf["trigger_input_width"][i], ch=i)
+            self._set_dac(DAC_MAP[DacTarget.TRIGGER, i], thre2dac(conf["trigger_threshold"][i]))
             
         for i in range(N_CH_BUSY):
             self.write_reg_and_check(MomijiReg.BUSY_WIDTH, conf["busy_input_width"][i], ch=i)
+            self._set_dac(DAC_MAP[DacTarget.BUSY, i], thre2dac(conf["busy_threshold"][i]))
+
+        for i in range(N_CH_IN):
+            gain = conf["pmt_gain"][i]
+            gain_dac = v2dac(gain, v_offset=V_OFFSET, magnitude=1.0)
+            if not 0.0 <= gain <= PMT_GAIN_MAX:
+                raise ValueError(f"pmt_gain[{i}] = {gain} is out of range (0.0 ... {PMT_GAIN_MAX})")
+            self.log.info(f"PMT gain ch {i}: {gain:.3f} (DAC value = {gain_dac})")
+            self._set_dac(DAC_MAP[DacTarget.PMT_GAIN, i], gain_dac)
 
         self.log.info("All configuration have been written 😊")
 
         self.write_reg(MomijiReg.CTRL, Ctrl.APPLY)
         self.log.info("APPLY")
 
-    def set_dac(self, addr: int, ch: int, value: int) -> None:
+    def _set_dac(self, dac_ch: DacCh, value: int) -> None:
         with self._rbcp_lock:
-            Mcp4728(self.i2c, addr).set(ch, value)
+            Mcp4728(self.i2c, dac_ch.addr).set(dac_ch.ch, value)
 
     # =========================================
     # Run control
@@ -309,3 +327,7 @@ def logic_to_lut(expr: str, n_in: int = N_CH_IN) -> int:
     if lut == 0:
         raise ValueError(f"{expr!r} never fires")
     return lut
+
+def thre2dac(threshold: float, v_offset: float = V_OFFSET, magnitude: float = 20/11) -> int:
+    """convert threshold voltage [V] to DAC value"""
+    return v2dac((threshold / magnitude) + v_offset)

@@ -104,6 +104,7 @@ class MomijiTLU(TransmitterSatellite, version=__version__):
 
         # --- check firmware settings, write configuration to RBCP regs, APPLY
         self.board.check_firmware()
+        self.board.set_offsetdac()
         self.board.configure(self.cfg)
 
         return "Do initializing complete"
@@ -282,6 +283,7 @@ class MomijiTLU(TransmitterSatellite, version=__version__):
         config.set_default(key="trigger_output_width", value=16)
         config.set_default(key="busy_timeout", value=0xFFFF)
         config.set_default(key="dt_trigger", value=0)
+        config.set_default(key="pmt_gain", value=[0, 0, 0, 0])
 
         # --- read config
         configuration = {
@@ -294,16 +296,17 @@ class MomijiTLU(TransmitterSatellite, version=__version__):
             "trigger_output_width": config.get_int(key="trigger_output_width"),
             "busy_timeout": config.get_int(key="busy_timeout"),
             "dt_trigger": config.get_int(key="dt_trigger", max_val=0xFFFF),
+            "pmt_gain": config.get_list(key="pmt_gain", min_len=4, max_len=4, max_val = 1.0)
         }
 
         # --- trigger section
-        pol, mode, width, thre = [], [], []. []
+        pol, mode, width, thre = [], [], [], []
         for ch in range(N_CH_IN):
             sec = self._get_section(config, f"trigger{ch}")
             mode.append(sec.get_enum(TriggerInMode, "mode", TriggerInMode.EDGE))
             pol.append(sec.get_enum(Polarity, "polarity", Polarity.RISING))
             width.append(sec.get_int("width", 4, min_val=0, max_val=255))
-            thre.append(sec.get_float("threshold"), min_val=-5, max_val=5)
+            thre.append(sec.get_num("threshold", 1, min_val=-5, max_val=5))
 
         configuration["trigger_edge_enable"] = bits_where(mode, TriggerInMode.EDGE)
         configuration["trigger_polarity"] = bits_where(pol, Polarity.FALLING)
@@ -317,7 +320,7 @@ class MomijiTLU(TransmitterSatellite, version=__version__):
             mode.append(sec.get_enum(BusyInMode, "mode", BusyInMode.OFF))
             pol.append(sec.get_enum(Polarity, "polarity", Polarity.RISING))
             width.append(sec.get_int("width", 1, min_val=0, max_val=255))
-            thre.append(sec.get_float("threshold"), min_val=-5, max_val=5)
+            thre.append(sec.get_num("threshold", 1, min_val=-5, max_val=5))
 
         configuration["dut_mask"] = bits_where(mode, BusyInMode.HANDSHAKE)
         configuration["block_mask"] = bits_where(mode, BusyInMode.VETO)
