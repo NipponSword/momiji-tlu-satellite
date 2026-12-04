@@ -104,7 +104,6 @@ class MomijiTLU(TransmitterSatellite, version=__version__):
 
         # --- check firmware settings, write configuration to RBCP regs, APPLY
         self.board.check_firmware()
-        self.board.set_offsetdac()
         self.board.configure(self.cfg)
 
         return "Do initializing complete"
@@ -298,6 +297,9 @@ class MomijiTLU(TransmitterSatellite, version=__version__):
             "dt_trigger": config.get_int(key="dt_trigger", max_val=0xFFFF),
             "pmt_gain": config.get_array(key="pmt_gain", element_type=num_type(None, 0.0, DacConst.PMT_GAIN_MAX))
         }
+
+        if len(configuration["pmt_gain"]) != N_CH_IN:
+            raise RuntimeError(f"pmt_gain's length sould be {N_CH_IN}")
 
         # --- trigger section
         pol, mode, width, thre = [], [], [], []

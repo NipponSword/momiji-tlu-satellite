@@ -11,6 +11,8 @@ import threading
 import time
 
 from dataclasses import dataclass
+from collections import defaultdict
+
 
 from . import rbcp
 from .registers import EVT_BYTES, N_CH_BUSY, N_CH_IN, Ctrl, MomijiReg, Stat
@@ -99,13 +101,6 @@ class TriggerBoard:
         
         return self.fw_version
 
-    def set_offsetdac(self) -> None:
-        """set the DAC that generates the offset voltage for the input comparators"""
-        self._set_dac(
-            DAC_MAP[DacTarget.OFFSET, 1],
-            v2dac(DacConst.V_OFFSET)
-            )
-
     def configure(self, conf: dict) -> None:
         """write all settings to the shadow registers, check them, then APPLY
 
@@ -145,9 +140,17 @@ class TriggerBoard:
         self.write_reg(MomijiReg.CTRL, Ctrl.APPLY)
         self.log.info("APPLY")
 
-    def _set_dac(self, dac_ch: DacCh, value: int) -> None:
+    def _set_dacs(self, settings: dict[DacCh, int]) -> None:
+        """Write all DAC channels, then read back once per chip."""
+        by_chip: dict[int, dict[int, int]] = defaultdict(dict)
+        for dac_ch, value in settings.items():
+            by_chip[dac_ch.addr][dac_ch.ch] = value
+
         with self._rbcp_lock:
-            Mcp4728(self.i2c, dac_ch.addr).set(dac_ch.ch, value)
+            for addr, values in by_chip.items():
+                dac = Mcp4728(self.i2c, addr)
+                expected = {ch: dac.write(ch, value) for ch, value in values.items()}
+                dac.verify(expected)
 
     # =========================================
     # Run control
