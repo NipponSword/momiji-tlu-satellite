@@ -20,6 +20,7 @@ from .dac_map import DacTarget, DacCh, DAC_MAP
 
 DEFAULT_IP = rbcp.DEFAULT_IP
 DEFAULT_PORT = rbcp.DEFAULT_PORT
+MIN_FW_VERSION = 0x2026_1204
 
 @dataclass
 class DacConst:
@@ -80,6 +81,8 @@ class TriggerBoard:
             int: firmware version
         """
         self.fw_version = self.read_reg(MomijiReg.FW_VERSION)
+        if self.fw_version < MIN_FW_VERSION:
+            raise RuntimeError(f"FW version is {self.fw_version}, expected > {MIN_FW_VERSION}")
         n_in = self.read_reg(MomijiReg.N_IN)
         n_busy = self.read_reg(MomijiReg.N_BUSY)
 
@@ -126,7 +129,7 @@ class TriggerBoard:
         settings |= {DAC_MAP[DacTarget.TRIGGER, i]: thre2dac(v) for i, v in enumerate(conf["trigger_threshold"])}
         settings |= {DAC_MAP[DacTarget.BUSY, i]: thre2dac(v) for i, v in enumerate(conf["busy_threshold"])}
         settings |= {DAC_MAP[DacTarget.PMT_GAIN, i]: v2dac(v) for i, v in enumerate(conf["pmt_gain"])}
-        self._set_dacs(settings)
+        self._set_dac(settings)
         self.log.info("Done: DAC writing completed")
 
         for i in range(N_CH_IN):
