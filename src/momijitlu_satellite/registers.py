@@ -14,7 +14,7 @@ N_CH_BUSY = 5
 @unique
 class MomijiReg(Enum):
     #   NAME            = (addr, bytes, ch   )
-    FW_VERSION = (0x00, 4)
+    FW_VERSION = (0x2026_1204, 4)
     N_IN = (0x04, 1)
     N_BUSY = (0x05, 1)
     CTRL = (0x10, 1)

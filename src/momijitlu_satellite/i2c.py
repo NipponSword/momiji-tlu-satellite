@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2025 DESY and the Constellation authors
 SPDX-License-Identifier: EUPL-1.2
 """
 
-from collections.abs import Callable
+from collections.abc import Callable
 from enum import IntFlag
 
 class I2cIo(IntFlag):
@@ -19,7 +19,7 @@ class I2cError(RuntimeError):
 class I2cBus:
     """I2C master on top of two func: write/read"""
 
-    def __init__(self, write_io: Callable[[int], None], read_io: Callable[[], [int]]) -> None:
+    def __init__(self, write_io: Callable[[int], None], read_io: Callable[[], int]) -> None:
         self._write = write_io
         self._read = read_io
 

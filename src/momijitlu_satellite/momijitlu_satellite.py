@@ -9,14 +9,14 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from constellation.core.configuration import Configuration, Section
+from constellation.core.configuration import Configuration, Section, num_type
 from constellation.core.monitoring import schedule_metric
 from constellation.core.protocol.cscp1 import SatelliteState
 from constellation.core.transmitter_satellite import TransmitterSatellite
 
 from . import __version__
 from .registers import EVT_BYTES, N_CH_BUSY, N_CH_IN, Stat
-from .trigger_board import DEFAULT_IP, DEFAULT_PORT, TriggerBoard, decode_event, logic_to_lut
+from .trigger_board import DEFAULT_IP, DEFAULT_PORT, DacConst, TriggerBoard, decode_event, logic_to_lut
 
 class TriggerInMode(StrEnum):
     """Trigger input mode definition"""
@@ -204,7 +204,7 @@ class MomijiTLU(TransmitterSatellite, version=__version__):
         if counters["n_timeout"]:
             self.log.error(f"n_timeout={counters['n_timeout']}: a DUT did not answer busy")
 
-        run_length_s = counters["ts_now"] * 6.25e-9          # TS はラン開始で 0
+        run_length_s = counters["ts_now"] * 6.25e-9
         n_trig = counters["n_accept"] + counters["n_drop"]
         
         self.eor["n_accept"] = counters["n_accept"]
@@ -296,7 +296,7 @@ class MomijiTLU(TransmitterSatellite, version=__version__):
             "trigger_output_width": config.get_int(key="trigger_output_width"),
             "busy_timeout": config.get_int(key="busy_timeout"),
             "dt_trigger": config.get_int(key="dt_trigger", max_val=0xFFFF),
-            "pmt_gain": config.get_list(key="pmt_gain", min_len=4, max_len=4, max_val = 1.0)
+            "pmt_gain": config.get_array(key="pmt_gain", element_type=num_type(None, 0.0, DacConst.PMT_GAIN_MAX))
         }
 
         # --- trigger section
@@ -306,12 +306,12 @@ class MomijiTLU(TransmitterSatellite, version=__version__):
             mode.append(sec.get_enum(TriggerInMode, "mode", TriggerInMode.EDGE))
             pol.append(sec.get_enum(Polarity, "polarity", Polarity.RISING))
             width.append(sec.get_int("width", 4, min_val=0, max_val=255))
-            thre.append(sec.get_num("threshold", 1, min_val=-5, max_val=5))
+            thre.append(sec.get_num("threshold", 1, min_val=DacConst.V_THRE_MIN, max_val=DacConst.V_THRE_MAX))
 
         configuration["trigger_edge_enable"] = bits_where(mode, TriggerInMode.EDGE)
         configuration["trigger_polarity"] = bits_where(pol, Polarity.FALLING)
         configuration["trigger_input_width"] = width
-        configuration["trigger_input_threshold"] = thre
+        configuration["trigger_threshold"] = thre
 
         # --- busy section
         pol, mode, width, thre = [], [], [], []
@@ -320,13 +320,13 @@ class MomijiTLU(TransmitterSatellite, version=__version__):
             mode.append(sec.get_enum(BusyInMode, "mode", BusyInMode.OFF))
             pol.append(sec.get_enum(Polarity, "polarity", Polarity.RISING))
             width.append(sec.get_int("width", 1, min_val=0, max_val=255))
-            thre.append(sec.get_num("threshold", 1, min_val=-5, max_val=5))
+            thre.append(sec.get_num("threshold", 1, min_val=DacConst.V_THRE_MIN, max_val=DacConst.V_THRE_MAX))
 
         configuration["dut_mask"] = bits_where(mode, BusyInMode.HANDSHAKE)
         configuration["block_mask"] = bits_where(mode, BusyInMode.VETO)
         configuration["busy_polarity"] = bits_where(pol, Polarity.FALLING)
         configuration["busy_input_width"] = width
-        configuration["busy_input_threshold"] = thre
+        configuration["busy_threshold"] = thre
 
         if configuration["dut_mask"] == 0 and configuration["block_mask"] == 0:
             self.log.warning("busy mode are not defined")
