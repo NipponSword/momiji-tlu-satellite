@@ -53,9 +53,9 @@ class Mcp4728:
             for i in range(0, len(raw), 6)
         ]
 
-    def set(self, ch: int, value: int, vref: Vref = Vref.VDD,
-            gain2: bool = False, eeprom: bool = False) -> None:
-        """Write one channel and verify it by reading back."""
+    def write(self, ch: int, value: int, vref: Vref = Vref.VDD,
+              gain2: bool = False, eeprom: bool = False) -> ChannelState:
+        """Write one channel without reading back. Returns the expected state."""
         if not 0 <= ch < N_CH_DAC:
             raise ValueError(f"MCP4728 ch {ch} does not exist")
         if not 0 <= value <= MAX_VALUE:
@@ -64,13 +64,20 @@ class Mcp4728:
         cmd = (0x58 if eeprom else 0x40) | ch << 1
         hi = vref << 7 | int(gain2) << 4 | value >> 8
         self.bus.write(self.addr, bytes([cmd, hi, value & 0xFF]))
+        return ChannelState(value, vref, gain2, ready=True)
 
-        expected = ChannelState(value, vref, gain2, ready=True)
-        output, stored = self._wait_ready()[ch]
-        targets = (output, stored) if eeprom else (output,)
-        for got in targets:
-            if got != expected:
-                raise RuntimeError(f"MCP4728 0x{self.addr:02X} ch {ch}: wrote {expected}, read {got}")
+    def verify(self, expected: dict[int, ChannelState], eeprom: bool = False) -> None:
+        """Read back once and compare all given channels."""
+        states = self._wait_ready()
+        for ch, exp in expected.items():
+            output, stored = states[ch]
+            for got in (output, stored) if eeprom else (output,):
+                if got != exp:
+                    raise RuntimeError(f"MCP4728 0x{self.addr:02X} ch {ch}: wrote {exp}, read {got}")
+
+    def set(self, ch: int, value: int, eeprom: bool = False, **kwargs) -> None:
+        """Write one channel and verify it (convenience)."""
+        self.verify({ch: self.write(ch, value, eeprom=eeprom, **kwargs)}, eeprom=eeprom)
 
     def _wait_ready(self) -> list[tuple[ChannelState, ChannelState]]:
         """Read back until no EEPROM write is in progress."""
