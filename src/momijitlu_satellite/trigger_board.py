@@ -27,7 +27,7 @@ class DacConst:
     V_OFFSET: float = 2.55  # [V] DAC output voltage when DAC value = 0
     PMT_GAIN_MAX: float = 1.0
     V_THRE_MIN: float = -4.5
-    V_THRE_MAX: float = 5.4
+    V_THRE_MAX: float = 5.3
 
 class TriggerBoard:
     """Momiji TLU hardware: RBCP registers (UDP) and event data (TCP)
@@ -82,7 +82,7 @@ class TriggerBoard:
         """
         self.fw_version = self.read_reg(MomijiReg.FW_VERSION)
         if self.fw_version < MIN_FW_VERSION:
-            raise RuntimeError(f"FW version is {self.fw_version}, expected > {MIN_FW_VERSION}")
+            raise RuntimeError(f"FW version is {self.fw_version}, expected >= 0x{MIN_FW_VERSION:08x}")
         n_in = self.read_reg(MomijiReg.N_IN)
         n_busy = self.read_reg(MomijiReg.N_BUSY)
 
