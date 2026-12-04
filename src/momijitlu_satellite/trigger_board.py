@@ -124,7 +124,7 @@ class TriggerBoard:
         settings |= {DAC_MAP[DacTarget.TRIGGER, i]: thre2dac(v) for i, v in enumerate(conf["trigger_threshold"])}
         settings |= {DAC_MAP[DacTarget.BUSY, i]: thre2dac(v) for i, v in enumerate(conf["busy_threshold"])}
         settings |= {DAC_MAP[DacTarget.PMT_GAIN, i]: v2dac(v) for i, v in enumerate(conf["pmt_gain"])}
-        self._set_dac(settings)
+        self._set_dacs(settings)
         self.log.info("Done: DAC writing completed")
 
         for i in range(N_CH_IN):
