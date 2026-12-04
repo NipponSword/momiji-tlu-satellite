@@ -299,7 +299,7 @@ class MomijiTLU(TransmitterSatellite, version=__version__):
         }
 
         if len(configuration["pmt_gain"]) != N_CH_IN:
-            raise RuntimeError(f"pmt_gain's length sould be {N_CH_IN}")
+            raise ValueError(f"pmt_gain's length should be {N_CH_IN}")
 
         # --- trigger section
         pol, mode, width, thre = [], [], [], []
