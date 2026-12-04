@@ -10,11 +10,26 @@ import struct
 import threading
 import time
 
+from dataclasses import dataclass
+from collections import defaultdict
+
+
 from . import rbcp
 from .registers import EVT_BYTES, N_CH_BUSY, N_CH_IN, Ctrl, MomijiReg, Stat
+from .i2c import I2cBus
+from .mcp4728 import Mcp4728, v2dac, dac2v
+from .dac_map import DacTarget, DacCh, DAC_MAP
 
 DEFAULT_IP = rbcp.DEFAULT_IP
 DEFAULT_PORT = rbcp.DEFAULT_PORT
+MIN_FW_VERSION = 0x2026_1204
+
+@dataclass
+class DacConst:
+    V_OFFSET: float = 2.55  # [V] DAC output voltage when DAC value = 0
+    PMT_GAIN_MAX: float = 1.0
+    V_THRE_MIN: float = -4.5
+    V_THRE_MAX: float = 5.3
 
 class TriggerBoard:
     """Momiji TLU hardware: RBCP registers (UDP) and event data (TCP)
@@ -34,6 +49,10 @@ class TriggerBoard:
         self.port_tcp = conf["port_tcp"]
         self.log = log or logging.getLogger(__name__)
         self.fw_version = None
+        self.i2c = I2cBus(
+            write_io = lambda v: self.write_reg(MomijiReg.I2C_IO, v),
+            read_io  = lambda  : self.read_reg(MomijiReg.I2C_IO)
+        )
 
         self._rbcp = rbcp.Rbcp(ip=self.ip, port=conf["port_rbcp"])
         self._rbcp_lock = threading.RLock()
@@ -64,6 +83,8 @@ class TriggerBoard:
             int: firmware version
         """
         self.fw_version = self.read_reg(MomijiReg.FW_VERSION)
+        if self.fw_version < MIN_FW_VERSION:
+            raise RuntimeError(f"FW version is {self.fw_version}, expected >= 0x{MIN_FW_VERSION:08x}")
         n_in = self.read_reg(MomijiReg.N_IN)
         n_busy = self.read_reg(MomijiReg.N_BUSY)
 
@@ -86,6 +107,7 @@ class TriggerBoard:
         Args:
             conf (dict): configuration made by the satellite
         """
+
         self.write_reg_and_check(MomijiReg.DUT_MASK, conf["dut_mask"])
         self.write_reg_and_check(MomijiReg.BLOCK_MASK, conf["block_mask"])
         self.write_reg_and_check(MomijiReg.LUT, conf["trigger_logic"])
@@ -96,16 +118,39 @@ class TriggerBoard:
         self.write_reg_and_check(MomijiReg.BUSY_TIMEOUT, conf["busy_timeout"])
         self.write_reg_and_check(MomijiReg.DT_TRG, conf["dt_trigger"])
         self.write_reg_and_check(MomijiReg.T0_WIDTH, conf["t0_width"])
+        self.log.info("Done: Global configuration completed")
+
+        settings  = {DAC_MAP[DacTarget.OFFSET, 1] : v2dac(DacConst.V_OFFSET)}
+        settings |= {DAC_MAP[DacTarget.TRIGGER, i]: thre2dac(v) for i, v in enumerate(conf["trigger_threshold"])}
+        settings |= {DAC_MAP[DacTarget.BUSY, i]: thre2dac(v) for i, v in enumerate(conf["busy_threshold"])}
+        settings |= {DAC_MAP[DacTarget.PMT_GAIN, i]: v2dac(v) for i, v in enumerate(conf["pmt_gain"])}
+        self._set_dac(settings)
+        self.log.info("Done: DAC writing completed")
 
         for i in range(N_CH_IN):
             self.write_reg_and_check(MomijiReg.TRG_I_WIDTH, conf["trigger_input_width"][i], ch=i)
+            
         for i in range(N_CH_BUSY):
             self.write_reg_and_check(MomijiReg.BUSY_WIDTH, conf["busy_input_width"][i], ch=i)
+
+        self.log.info("Done: I/O configuration completed")
 
         self.log.info("All configuration have been written 😊")
 
         self.write_reg(MomijiReg.CTRL, Ctrl.APPLY)
         self.log.info("APPLY")
+
+    def _set_dacs(self, settings: dict[DacCh, int]) -> None:
+        """Write all DAC channels, then read back once per chip."""
+        by_chip: dict[int, dict[int, int]] = defaultdict(dict)
+        for dac_ch, value in settings.items():
+            by_chip[dac_ch.addr][dac_ch.ch] = value
+
+        with self._rbcp_lock:
+            for addr, values in by_chip.items():
+                dac = Mcp4728(self.i2c, addr)
+                expected = {ch: dac.write(ch, value) for ch, value in values.items()}
+                dac.verify(expected)
 
     # =========================================
     # Run control
@@ -295,3 +340,7 @@ def logic_to_lut(expr: str, n_in: int = N_CH_IN) -> int:
     if lut == 0:
         raise ValueError(f"{expr!r} never fires")
     return lut
+
+def thre2dac(threshold: float, v_offset: float = DacConst.V_OFFSET, magnitude: float = 20/11) -> int:
+    """convert threshold voltage [V] to DAC value"""
+    return v2dac((threshold / magnitude) + v_offset)
