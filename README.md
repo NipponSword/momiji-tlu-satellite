@@ -60,7 +60,7 @@ The following parameters are read and interpreted by this satellite. Parameters 
 | --------- | ----------- | ---- | ------------- |
 | `trigger_logic` | Trigger logic for 4 ch input | Str | - |
 | `t0_width` | T0 signal width for Caribou | Int | `16` (100ns)|
-| `ip_hws` | IP address of HwS | Str | `192.168.10.16` |
+| `ip_hws` | IP address of HwS | Str | `192.168.200.16` |
 | `port_rbcp` | Port of RBCP connection | Int | `4660` |
 | `port_tcp` | Port of TCP connection | Int | `24` |
 | `dt_trigger` | Dead time after accepted trigger | Int | `0` [6.25ns]|
@@ -88,7 +88,7 @@ If you want change parameter for ch input, make section like below.
 
 ```toml
 [MomijiTLU.tlu]
-ip_hws = "192.168.10.16"
+ip_hws = "192.168.200.16"
 trigger_logic = "CH0 and not CH1"
 trigger_output_width = 255
 
