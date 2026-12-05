@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: EUPL-1.2
 
 [MomijiTLU.tlu]
-ip_hws = "192.168.10.16"
+ip_hws = "192.168.200.16"
 trigger_logic = "CH0 and not CH1"
 trigger_output_width = 255
 

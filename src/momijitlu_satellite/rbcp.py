@@ -15,7 +15,7 @@ Packet (HwS manual Rev0.9, fig. 13), all big-endian:
 
 Use as a library:
     from rbcp import Rbcp
-    r = Rbcp("192.168.10.16")
+    r = Rbcp("192.168.200.16")
     print(hex(r.read32(0x00)))       # FW_VERSION
     r.write8(0x10, 0x04)             # CTRL = APPLY
 
@@ -32,7 +32,7 @@ import struct
 import sys
 
 # --- default configuration
-DEFAULT_IP = "192.168.10.16"
+DEFAULT_IP = "192.168.200.16"
 DEFAULT_PORT = 4660
 
 CMD_READ = 0xC0
